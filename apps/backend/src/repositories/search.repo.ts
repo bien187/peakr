@@ -1,8 +1,9 @@
-import type { HikeKind } from '@ch-alpineroute/shared';
+import type { HikeKind, SkiPassInfo } from '@ch-alpineroute/shared';
 import { queryClient as sql } from '../db';
 import { logger } from '../lib/logger';
 import type { StatusRow } from '../lifts/summary';
-import { readAllStatusRows } from './liftStatus.repo';
+import { ALPSPASS_REFS, alpsPassByDestination } from '../skipass/alpspass';
+import { readAllStatusRows, resolveSkiRefs } from './liftStatus.repo';
 import type { IndexRoute, IndexSki, SearchIndex } from '../search/searchIndex';
 
 /**
@@ -239,6 +240,20 @@ export function getLiftStatusRows(): Promise<StatusRow[]> {
   return cached('liftStatus', LIVE_TTL_MS, readAllStatusRows);
 }
 
+/**
+ * Skigebiete mit AlpsPass (Ziel-ID → Angaben). Die Zuordnung steht im Code
+ * (skipass/alpspass.ts); hier werden nur ihre OSM-Referenzen aufgelöst – das
+ * ändert sich höchstens mit dem wöchentlichen Datenaufbau.
+ */
+export function getSkiPasses(): Promise<Map<string, SkiPassInfo>> {
+  return cached('skiPasses', 60 * 60_000, async () => {
+    const refs = await resolveSkiRefs([...ALPSPASS_REFS]);
+    const missing = ALPSPASS_REFS.filter((r) => !refs.has(r));
+    if (missing.length > 0) logger.warn({ missing }, 'AlpsPass: Referenzen ohne aktives Peakr-Skigebiet');
+    return alpsPassByDestination(refs);
+  });
+}
+
 /** Stand der Live-Daten; ändert sich mit jedem Worker-Lauf und entwertet Such-Caches. */
 export function getLiveVersion(): Promise<string | null> {
   return cached('liveVersion', 60_000, async () => {
@@ -256,6 +271,8 @@ export interface LiveContext {
   skiLive: Map<string, SkiLiveRow>;
   /** Statusberichte der Skigebiete (lifts/summary.ts fasst sie je Gebiet zusammen). */
   liftStatus: StatusRow[];
+  /** Skigebiete mit AlpsPass (Ziel-ID → Angaben); leer ausserhalb der Skisuche. */
+  skiPasses: Map<string, SkiPassInfo>;
   liveVersion: string | null;
   /** false, wenn mindestens eine Live-Quelle aus der Datenbank nicht geladen werden konnte. */
   ok: boolean;
@@ -284,7 +301,12 @@ export async function getLiveContext(includeSki: boolean): Promise<LiveContext> 
     includeSki ? safe('ski_resort_status', getLiftStatusRows, [] as StatusRow[]) : Promise.resolve([] as StatusRow[]),
     safe('live_version', getLiveVersion, null),
   ]);
-  return { weather, avalanche, trends, skiLive, liftStatus, liveVersion, ok };
+  // AlpsPass-Zuordnung erst danach und nur bei erreichbarer Datenbank: sie ist eine Stunde
+  // zwischengespeichert (meist keine Abfrage). Bei einem Ausfall verlängerte jede weitere
+  // fehlschlagende Abfrage die Wartezeit des Datenbank-Clients (Backoff) für die ganze Suche.
+  const skiPasses =
+    includeSki && ok ? await safe('ski_passes', getSkiPasses, new Map<string, SkiPassInfo>()) : new Map<string, SkiPassInfo>();
+  return { weather, avalanche, trends, skiLive, liftStatus, skiPasses, liveVersion, ok };
 }
 
 /** Für Tests und nach Worker-Läufen im selben Prozess. */

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { availabilitySchema, availabilityStatusSchema, tourPlanSchema } from './availability';
 import { latLngSchema } from './geo';
 import { liftStatusSummarySchema } from './liftStatus';
+import { skiPassFilterSchema, skiPassInfoSchema } from './skiPass';
 import { hikeKindSchema, modeSchema, routingStatusSchema, sacDifficultySchema } from './enums';
 import {
   destinationSchema,
@@ -40,6 +41,11 @@ export const searchInputSchema = z.object({
   // ── Ski ──
   /** Mindestschneehöhe am Berg in cm; Gebiete ohne Messwert fallen dann weg. */
   minSnowCm: z.number().int().min(0).max(500).optional(),
+  /**
+   * Nur Gebiete, in denen der AlpsPass gilt: unbegrenzt und/oder als Partnertage.
+   * Leer oder fehlend = kein Filter; beide Werte = alle Gebiete des Passes.
+   */
+  skiPasses: z.array(skiPassFilterSchema).max(2).optional(),
 
   // ── Verfügbarkeit ──
   /** Geplante Tour (Datum heute bis übermorgen, Startstunde); ohne Angabe wählt der Server. */
@@ -115,6 +121,8 @@ export const searchResultSchema = destinationSchema.extend({
   availability: availabilitySchema.nullable().optional(),
   /** Skigebiet: Lift- und Pistenstatus laut Statusbericht; null = kein Bericht zugeordnet. */
   liftStatus: liftStatusSummarySchema.nullable().optional(),
+  /** Skigebiet: gilt hier ein Verbund-Skipass (AlpsPass)? null = nein. */
+  skiPass: skiPassInfoSchema.nullable().optional(),
 });
 export type SearchResult = z.infer<typeof searchResultSchema>;
 

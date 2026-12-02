@@ -1,10 +1,11 @@
 'use client';
 
 import { memo, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
-import { AVAILABILITY_LABEL, type Availability, type SearchResponse } from '@ch-alpineroute/shared';
+import { AVAILABILITY_LABEL, type Availability, type SearchResponse, type SkiPassInfo } from '@ch-alpineroute/shared';
 import { Icon } from './Icon';
 import { CardLiftStatus } from './LiftStatus';
 import { isReporting, openOfTotal } from '@/lib/liftStatus';
+import { passDescription, passLabel } from '@/lib/skiPass';
 import {
   AVALANCHE,
   classLabel,
@@ -60,6 +61,16 @@ export function CompassLoader({ label }: { label?: string }) {
       <Icon name="Compass" size={34} stroke={1.75} className="compass-spin" />
       {label && <p className="compass-loader-t">{label}</p>}
     </div>
+  );
+}
+
+/** AlpsPass-Abzeichen: «AlpsPass» (unbegrenzt) bzw. «AlpsPass · 3 Tage» (Partnergebiet). */
+export function SkiPassTag({ p }: { p: SkiPassInfo }) {
+  return (
+    <span className={'pass-tag is-' + p.tier} title={passDescription(p)}>
+      <Icon name="Ticket" size={12} stroke={2.2} />
+      {passLabel(p)}
+    </span>
   );
 }
 
@@ -229,6 +240,7 @@ export const ResultCard = memo(function ResultCard({
                 <span>{cls}</span>
               </>
             )}
+            {isSki && r.skiPass && <SkiPassTag p={r.skiPass} />}
           </p>
         </div>
         <TypeChip kind={r.kind} />

@@ -7,6 +7,7 @@ export * from './auth';
 export * from './user';
 export * from './lists';
 export * from './liftStatus';
+export * from './skiPass';
 export * from './destination';
 export * from './availability';
 export * from './search';

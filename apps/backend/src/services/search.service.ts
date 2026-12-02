@@ -1,5 +1,6 @@
 import {
   SAC_ORDER,
+  SKI_PASS_FILTER_TIER,
   type Availability,
   type HikeRouteSummary,
   type LiftStatusSummary,
@@ -13,6 +14,7 @@ import {
   type SearchResponse,
   type SearchResult,
   type SearchSection,
+  type SkiPassInfo,
   type Trailhead,
   type TrendScore,
 } from '@ch-alpineroute/shared';
@@ -97,6 +99,8 @@ export interface AssembleContext {
   availability?: AvailabilitySettings;
   /** Lift- und Pistenstatus je Skigebiet (Statusbericht); fehlt ein Eintrag, gibt es keinen. */
   liftStatus?: Map<string, LiftStatusSummary>;
+  /** Skigebiete mit AlpsPass (Ziel-ID → Angaben); fehlt ein Eintrag, gilt der Pass dort nicht. */
+  skiPasses?: Map<string, SkiPassInfo>;
 }
 
 const emptyHidden = (): HiddenCounts => ({ uncertain: 0, unavailable: 0, reasons: {} });
@@ -450,8 +454,15 @@ export function assembleSki(
   let excludedUnknownSnow = 0;
   const hidden = emptyHidden();
   const av = ctx.availability;
+  // AlpsPass-Filter: nur Gebiete mit passender Gültigkeit (unbegrenzt bzw. Partnertage).
+  const passTiers = input.skiPasses && input.skiPasses.length > 0
+    ? new Set(input.skiPasses.map((f) => SKI_PASS_FILTER_TIER[f]))
+    : null;
 
   for (const r of rows) {
+    const skiPass = ctx.skiPasses?.get(r.id) ?? null;
+    if (passTiers && (!skiPass || !passTiers.has(skiPass.tier))) continue;
+
     const hasAccess = r.th_id !== null && r.drive_lat !== null && r.drive_lng !== null;
     const drive = hasAccess ? driveOf(r) : null;
     if (hasAccess && (!drive || round1(drive.minutes) > limit)) continue; // ausserhalb der Reichweite
@@ -543,6 +554,7 @@ export function assembleSki(
       overBudgetMinutes: minutes === null || within ? null : Math.ceil(minutes - input.maxMinutes),
       availability,
       liftStatus,
+      skiPass,
     };
 
     if (minutes === null) unrouted.push(result);
@@ -582,7 +594,7 @@ export function searchCacheKey(input: SearchInput, dataVersion: string | null, p
   return JSON.stringify([
     input.origin.lat.toFixed(4), input.origin.lng.toFixed(4), input.mode, input.maxMinutes, input.toleranceMinutes,
     [...(input.kinds ?? [])].sort(), input.maxSac ?? null, input.includeUnknownSac, input.maxHikeMinutes ?? null,
-    input.includeUnrouted, input.minElevationM ?? null, input.minSnowCm ?? null, dataVersion,
+    input.includeUnrouted, input.minElevationM ?? null, input.minSnowCm ?? null, [...(input.skiPasses ?? [])].sort(), dataVersion,
     // Verfügbarkeit hängt von Planung und Uhrzeit ab (Alter der Daten, Tageslicht).
     plan ? `${plan.date}T${plan.startHour}:${plan.startMinute ?? 0}` : null, input.includeUncertain, input.includeUnavailable ?? false, timeBucket,
   ]);
@@ -750,6 +762,7 @@ function computeSearch(
     routing: { provider: ROUTING_PROVIDER, graphBuiltAt: info.graphBuiltAt },
     availability: skipAvailability ? undefined : availability,
     liftStatus: summariesByDestination(live.liftStatus, availability.now),
+    skiPasses: live.skiPasses,
   };
   const snapM = Math.round(ctx.originSnapM);
 

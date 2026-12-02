@@ -9,10 +9,11 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { Icon } from './Icon';
 import { OperationCard } from './LiftStatus';
 import { AddToListButton } from './Lists';
-import { AvailabilityBadge, AvalancheTag, WeatherChip } from './PeakrUI';
+import { AvailabilityBadge, AvalancheTag, SkiPassTag, WeatherChip } from './PeakrUI';
 import { ShareButton } from './Share';
 import { useMinuteClock } from '@/lib/useNow';
 import { isReporting, openOfTotal, requiredCredits } from '@/lib/liftStatus';
+import { passDescription } from '@/lib/skiPass';
 import {
   classLabel,
   fetchForecast,
@@ -907,6 +908,15 @@ export function DetailView({
             </p>
             <h1 className="detail-name">{d.name}</h1>
             {d.altNames.length > 0 && <p className="detail-alt">auch: {d.altNames.slice(0, 4).join(' · ')}</p>}
+            {d.skiPass && (
+              <p className="detail-pass">
+                <SkiPassTag p={d.skiPass} />
+                <span>{passDescription(d.skiPass)}</span>
+                <a href={d.skiPass.url} target="_blank" rel="noopener noreferrer">
+                  alpspass.ski <Icon name="ExternalLink" size={11} stroke={2} />
+                </a>
+              </p>
+            )}
           </div>
         </div>
 

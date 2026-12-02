@@ -21,6 +21,7 @@ import {
   type PPoint,
   type SortKey,
 } from '@/lib/peakr';
+import { sanitizePassFilters } from '@/lib/skiPass';
 import { useFavorites } from '@/lib/useFavorites';
 import { useSettings } from '@/lib/theme';
 import { useAuthStore } from '@/lib/store';
@@ -46,6 +47,7 @@ const DEFAULT_PARAMS: PParams = {
   includeUnrouted: false,
   minElev: null,
   minSnow: null,
+  skiPasses: [],
   planDay: null,
   planStart: 8,
   includeUncertain: false,
@@ -74,6 +76,7 @@ function sanitize(raw: unknown): PParams {
     includeUnrouted: p.includeUnrouted === true,
     minElev: optNum(p.minElev, 0, 4700),
     minSnow: optNum(p.minSnow, 0, 500),
+    skiPasses: sanitizePassFilters(p.skiPasses),
     planDay: optNum(p.planDay, 0, 2),
     planStart: num(p.planStart, 0, 23, DEFAULT_PARAMS.planStart),
     includeUncertain: p.includeUncertain === true || p.includeUnavailable === true,
@@ -95,6 +98,7 @@ function toRequest(p: PParams, origin: LatLng, sort: SortKey): SearchRequest {
     includeUnrouted: hike && p.includeUnrouted,
     minElevationM: p.minElev ?? undefined,
     minSnowCm: !hike && p.minSnow != null ? p.minSnow : undefined,
+    skiPasses: !hike && p.skiPasses.length > 0 ? p.skiPasses : undefined,
     // Ohne Angabe wählt der Server: Wandern ab jetzt, Ski der heutige bzw. ab 14 Uhr der morgige Skitag.
     plan: p.planDay != null ? { date: planDate(p.planDay), startHour: hike ? p.planStart : 9 } : undefined,
     includeUncertain: p.includeUncertain,
