@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { availabilitySchema } from './availability';
 import { latLngSchema } from './geo';
 import { liftStatusDetailSchema } from './liftStatus';
+import { skiPassInfoSchema } from './skiPass';
 import { destinationTypeSchema, routingStatusSchema, sacDifficultySchema, trailheadKindSchema } from './enums';
 
 /** Aktuelle Bedingungen (Wetter/Schnee/Lawine/Lift) zu einem Ziel. Unbekanntes ist null. */
@@ -191,6 +192,8 @@ export const destinationDetailSchema = destinationSchema.extend({
   availability: availabilitySchema.nullable().optional(),
   /** Skigebiet: Lift- und Pistenstatus laut Statusbericht; null = kein Bericht zugeordnet. */
   liftStatus: liftStatusDetailSchema.nullable().optional(),
+  /** Skigebiet: gilt hier ein Verbund-Skipass (AlpsPass)? null = nein. */
+  skiPass: skiPassInfoSchema.nullable().optional(),
   sources: z.array(dataSourceSchema),
   updatedAt: z.string().nullable(),
 });

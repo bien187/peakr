@@ -351,6 +351,17 @@ a.btn { text-decoration: none; }
 .wx-chip { display: inline-flex; align-items: center; gap: 6px; font: 500 12.5px/1 var(--font-sans); color: var(--ink-2); }
 .wx-chip svg { color: var(--ink-2); }
 .wx-temp { font-family: var(--font-mono); color: var(--ink); font-weight: 600; }
+/* AlpsPass: unbegrenzt in Akzentfarbe, Partnertage zurückhaltend */
+.pass-tag {
+  display: inline-flex; align-items: center; gap: 4px; padding: 4px 7px 4px 6px; border-radius: 999px;
+  font: 600 11px/1 var(--font-sans); white-space: nowrap;
+  color: var(--accent-ink, var(--ink)); background: var(--accent-soft);
+}
+.pass-tag svg { color: var(--accent); }
+.pass-tag.is-partner { color: var(--ink-2); background: var(--surface-2); }
+.pass-tag.is-partner svg { color: var(--ink-3); }
+.detail-pass { margin: 10px 0 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font: 500 13px/1.35 var(--font-sans); color: var(--ink-2); }
+.detail-pass a { display: inline-flex; align-items: center; gap: 3px; color: var(--ink-3); text-underline-offset: 2px; }
 .ava-tag { display: inline-flex; align-items: center; gap: 7px; font: 600 11.5px/1 var(--font-sans); color: var(--ink-2); }
 .ava-na { color: var(--ink-3); }
 .ava-pips { display: inline-flex; gap: 2px; align-items: flex-end; }

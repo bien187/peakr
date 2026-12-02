@@ -1,11 +1,12 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import type { GeocodeResult, HikeKind, LatLng, SacDifficulty } from '@ch-alpineroute/shared';
+import type { GeocodeResult, HikeKind, LatLng, SacDifficulty, SkiPassFilter } from '@ch-alpineroute/shared';
 import { Icon } from './Icon';
 import { Popover } from './PeakrChrome';
 import { api } from '@/lib/api';
 import { fmtDuration, HIKE_KINDS, KIND_META, SAC, SAC_HINT } from '@/lib/peakr';
+import { passFilterSummary, SKI_PASS_FILTERS } from '@/lib/skiPass';
 
 export interface PParams {
   origin: LatLng | null;
@@ -26,6 +27,8 @@ export interface PParams {
   minElev: number | null;
   /** Mindestschneehöhe am Berg in cm (Ski); null = egal. */
   minSnow: number | null;
+  /** Nur Skigebiete mit AlpsPass (unbegrenzt und/oder Partnertage); leer = egal. */
+  skiPasses: SkiPassFilter[];
   /** Planungstag relativ zu heute (0–2); null = jetzt (Ski: heutiger bzw. ab 14 Uhr morgiger Skitag). */
   planDay: number | null;
   /** Startstunde der Tour (Wandern). */
@@ -58,6 +61,8 @@ export function filterSummary(p: PParams): string {
     if (p.maxSac) parts.push(`bis ${p.maxSac}`);
     if (p.maxHikeMin != null) parts.push(`≤ ${fmtDuration(p.maxHikeMin)}`);
   } else {
+    const pass = passFilterSummary(p.skiPasses);
+    if (pass) parts.push(pass);
     if (p.minSnow != null) parts.push(`≥ ${p.minSnow} cm`);
     if (p.minElev != null) parts.push(`ab ${p.minElev} m`);
     if (parts.length === 0) parts.push('Alle Gebiete');
@@ -441,7 +446,49 @@ export function SearchControls({
           ) : (
             <>
               <p className="pop-title">Skigebiete</p>
-              <div className="pop-slider">
+              <div className="pop-field" style={{ marginTop: 0 }}>
+                <span className="field-label">Im AlpsPass</span>
+                <div className="chip-row">
+                  <button
+                    type="button"
+                    className={'chip' + (params.skiPasses.length === 0 ? ' is-on' : '')}
+                    onClick={() => set({ skiPasses: [] })}
+                    aria-pressed={params.skiPasses.length === 0}
+                  >
+                    egal
+                  </button>
+                  {SKI_PASS_FILTERS.map((f) => {
+                    const on = params.skiPasses.includes(f.value);
+                    return (
+                      <button
+                        key={f.value}
+                        type="button"
+                        className={'chip' + (on ? ' is-on' : '')}
+                        onClick={() =>
+                          set({
+                            skiPasses: SKI_PASS_FILTERS.map((x) => x.value).filter((v) =>
+                              v === f.value ? !on : params.skiPasses.includes(v),
+                            ),
+                          })
+                        }
+                        aria-pressed={on}
+                        title={f.hint}
+                      >
+                        {f.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {params.skiPasses.length > 0 && (
+                  <p className="twk-hint" style={{ marginTop: 8 }}>
+                    {SKI_PASS_FILTERS.filter((f) => params.skiPasses.includes(f.value))
+                      .map((f) => `${f.label}: ${f.hint}`)
+                      .join('. ')}
+                    . Stand Saison 2026/27, ohne Gewähr.
+                  </p>
+                )}
+              </div>
+              <div className="pop-slider" style={{ marginTop: 14 }}>
                 <div className="pop-slider-lbl">
                   <span>Schneehöhe am Berg</span>
                   <span className="mono">{params.minSnow == null ? 'egal' : `≥ ${params.minSnow} cm`}</span>
@@ -501,6 +548,7 @@ export function SearchControls({
                 includeUnrouted: false,
                 minElev: null,
                 minSnow: null,
+                skiPasses: [],
                 planDay: null,
                 planStart: 8,
                 includeUncertain: false,

@@ -71,12 +71,14 @@ import {
   UserPlus,
   Users,
   type LucideIcon,
+  Ticket,
 } from 'lucide-react';
 import type { CSSProperties } from 'react';
 
 /** Lucide-Icons unter ihrem Namen — erlaubt den 1:1-Port der Prototyp-JSX
  *  (`<Icon name="Mountain" />`). Fehlt ein Name, rendert nichts. */
 const ICONS: Record<string, LucideIcon> = {
+  Ticket,
   ArrowLeft,
   ArrowRight,
   CableCar,

@@ -4,7 +4,7 @@ import { ctx, hikeRow, input, skiRow } from '../test/fixtures';
 import { StationIndex } from '../availability/checks';
 import { emptyConditions, type ConditionsContext } from '../availability/engine';
 import { assembleHike, assembleSki, pageResponse, searchCacheKey, type FullSearch } from './search.service';
-import type { LiftStatusSummary } from '@ch-alpineroute/shared';
+import type { LiftStatusSummary, SkiPassInfo } from '@ch-alpineroute/shared';
 
 /** Statusbericht eines Skigebiets, wie lifts/summary.ts ihn liefert. */
 const liftReport = (open: number, total: number, freshness: LiftStatusSummary['freshness'], dataAt: string): LiftStatusSummary => ({
@@ -155,6 +155,54 @@ describe('assembleSki', () => {
     const r = skiRow({ th_id: 'a', captured_at: new Date(), avalanche_level: 4 });
     const out = assembleSki(input({ mode: 'ski' }), [r], drives({ a: 30 }), ctx);
     expect(out.results[0].blocked).toBe(true);
+  });
+});
+
+describe('assembleSki – AlpsPass', () => {
+  const pass = (tier: SkiPassInfo['tier'], area: string): SkiPassInfo => ({
+    pass: 'alpspass', passName: 'AlpsPass', season: '2026/27', tier, days: tier === 'partner' ? 3 : null, area, note: null,
+    url: 'https://www.alpspass.ski',
+  });
+  const unlimited = skiRow({ th_id: 'u', name: 'Mürren' });
+  const partner = skiRow({ th_id: 'p', name: 'Laax' });
+  const other = skiRow({ th_id: 'o', name: 'Hoch-Ybrig' });
+  const rows = [unlimited, partner, other];
+  const passCtx = {
+    ...ctx,
+    skiPasses: new Map([
+      [unlimited.id, pass('unlimited', 'Jungfrau Ski Region')],
+      [partner.id, pass('partner', 'Laax')],
+    ]),
+  };
+  const names = (f?: string[]) =>
+    assembleSki(input({ mode: 'ski', skiPasses: f }), rows, drives({ u: 30, p: 40, o: 50 }), passCtx).results.map((r) => r.name).sort();
+
+  it('hängt die Angaben an; Gebiete ohne Pass tragen null', () => {
+    const out = assembleSki(input({ mode: 'ski' }), rows, drives({ u: 30, p: 40, o: 50 }), passCtx).results;
+    expect(out.find((r) => r.name === 'Mürren')?.skiPass).toMatchObject({ tier: 'unlimited', area: 'Jungfrau Ski Region' });
+    expect(out.find((r) => r.name === 'Laax')?.skiPass).toMatchObject({ tier: 'partner', days: 3 });
+    expect(out.find((r) => r.name === 'Hoch-Ybrig')?.skiPass).toBeNull();
+  });
+
+  it('filtert nach unbegrenzt, Partnertagen oder beidem; ohne Filter alle', () => {
+    expect(names()).toEqual(['Hoch-Ybrig', 'Laax', 'Mürren']);
+    expect(names([])).toEqual(['Hoch-Ybrig', 'Laax', 'Mürren']);
+    expect(names(['alpspass_unlimited'])).toEqual(['Mürren']);
+    expect(names(['alpspass_partner'])).toEqual(['Laax']);
+    expect(names(['alpspass_unlimited', 'alpspass_partner'])).toEqual(['Laax', 'Mürren']);
+  });
+
+  it('ohne aufgelöste Zuordnung bleibt die Liste mit Filter leer statt ungefiltert', () => {
+    const out = assembleSki(input({ mode: 'ski', skiPasses: ['alpspass_unlimited'] }), rows, drives({ u: 30, p: 40, o: 50 }), ctx);
+    expect(out.results).toEqual([]);
+  });
+
+  it('der Filter gehört zum Cache-Schlüssel, die Reihenfolge nicht', () => {
+    const base = searchCacheKey(input({ mode: 'ski' }), 'v1');
+    const both = searchCacheKey(input({ mode: 'ski', skiPasses: ['alpspass_unlimited', 'alpspass_partner'] }), 'v1');
+    expect(both).not.toBe(base);
+    expect(searchCacheKey(input({ mode: 'ski', skiPasses: ['alpspass_partner', 'alpspass_unlimited'] }), 'v1')).toBe(both);
+    expect(searchCacheKey(input({ mode: 'ski', skiPasses: ['alpspass_partner'] }), 'v1')).not.toBe(both);
   });
 });
 

@@ -13,7 +13,7 @@ import { toIso, toIsoOrNull } from '../lib/dates';
 import { hikeLive } from '../services/search.service';
 import { detailForDestination, liftsForScore, summariesByDestination } from '../lifts/summary';
 import { readStatusForDestination } from './liftStatus.repo';
-import { getAvalancheLevels, getLiftStatusRows, getWeatherCells } from './search.repo';
+import { getAvalancheLevels, getLiftStatusRows, getSkiPasses, getWeatherCells } from './search.repo';
 
 interface DestRow {
   id: string;
@@ -280,7 +280,7 @@ export async function getDestinationDetail(
   const isSki = r.type === 'ski_resort';
   const elevations = !isSki && (await hasElevationsColumn()) ? sql`hr.elevations` : sql`NULL::smallint[] AS elevations`;
 
-  const [live, routeRows, skiRows, historyRows, sourceRows, waypoints, statusData] = await Promise.all([
+  const [live, routeRows, skiRows, historyRows, sourceRows, waypoints, statusData, skiPasses] = await Promise.all([
     attachLive([r]),
     sql<RouteRow[]>`
       SELECT hr.id, hr.rank, hr.distance_m, hr.ascent_m, hr.descent_m, hr.duration_up_min, hr.duration_down_min,
@@ -320,6 +320,7 @@ export async function getDestinationDetail(
     `,
     isSki ? Promise.resolve(new Map<number, RouteWaypoint[]>()) : routeWaypoints(id),
     isSki ? readStatusForDestination(id).catch(() => ({ rows: [], items: [] })) : Promise.resolve({ rows: [], items: [] }),
+    isSki ? getSkiPasses().catch(() => null) : Promise.resolve(null),
   ]);
   const liftStatus = isSki ? detailForDestination(statusData.rows, statusData.items, new Date()) : null;
 
@@ -395,6 +396,7 @@ export async function getDestinationDetail(
           }
         : null,
     liftStatus,
+    skiPass: skiPasses?.get(id) ?? null,
     sources,
     updatedAt: toIsoOrNull(r.updated_at),
   };

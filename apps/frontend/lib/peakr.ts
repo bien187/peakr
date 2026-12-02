@@ -18,6 +18,7 @@ import type {
   RoutingStatus,
   SearchItem,
   SearchSection,
+  SkiPassInfo,
   Trailhead,
 } from '@ch-alpineroute/shared';
 
@@ -108,6 +109,8 @@ export interface PCard {
   availability: Availability | null;
   /** Skigebiet: Lift- und Pistenstatus laut Statusbericht; null = keiner zugeordnet. */
   liftStatus: LiftStatusSummary | null;
+  /** Skigebiet: gilt hier der AlpsPass? null = nein bzw. unbekannt. */
+  skiPass: SkiPassInfo | null;
 }
 
 /* ---- Farben / Labels ----------------------------------------------------- */
@@ -300,6 +303,7 @@ export function adaptResult(r: SearchItem): PCard {
     blockedReason: r.blockedReason,
     availability: r.availability ?? null,
     liftStatus: r.liftStatus ?? null,
+    skiPass: r.skiPass ?? null,
     ...liveFields(r.live),
   };
 }
@@ -372,6 +376,7 @@ export function adaptFavorite(d: DestinationWithStatus): PCard {
     blockedReason: null,
     availability: null,
     liftStatus: null,
+    skiPass: null,
     ...liveFields(d.live),
   };
 }
@@ -454,6 +459,7 @@ export function adaptDetail(d: DestinationDetail): PDetail {
     // Ski: Gebiet; Wandern: beste Variante (je Variante unter routes[].src.availability).
     availability: (type === 'ski' ? d.availability : best?.src.availability) ?? null,
     liftStatus: d.liftStatus ?? null,
+    skiPass: d.skiPass ?? null,
     ...liveFields(d.live),
     altNames: [...new Set([...Object.values(d.names ?? {}), ...(d.altNames ?? [])])].filter((n) => n && n !== d.name),
     routes,
