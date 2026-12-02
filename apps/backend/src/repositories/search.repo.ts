@@ -293,15 +293,19 @@ export async function getLiveContext(includeSki: boolean): Promise<LiveContext> 
       return fallback;
     }
   };
-  const [weather, avalanche, trends, skiLive, liftStatus, skiPasses, liveVersion] = await Promise.all([
+  const [weather, avalanche, trends, skiLive, liftStatus, liveVersion] = await Promise.all([
     safe('weather_cells', getWeatherCells, new Map<string, WeatherCellRow>()),
     safe('avalanche', getAvalancheLevels, new Map() as AvalancheMap),
     safe('trend_scores', getTrendScores, new Map<string, TrendRow>()),
     includeSki ? safe('live_status', getSkiLive, new Map<string, SkiLiveRow>()) : Promise.resolve(new Map<string, SkiLiveRow>()),
     includeSki ? safe('ski_resort_status', getLiftStatusRows, [] as StatusRow[]) : Promise.resolve([] as StatusRow[]),
-    includeSki ? safe('ski_passes', getSkiPasses, new Map<string, SkiPassInfo>()) : Promise.resolve(new Map<string, SkiPassInfo>()),
     safe('live_version', getLiveVersion, null),
   ]);
+  // AlpsPass-Zuordnung erst danach und nur bei erreichbarer Datenbank: sie ist eine Stunde
+  // zwischengespeichert (meist keine Abfrage). Bei einem Ausfall verlängerte jede weitere
+  // fehlschlagende Abfrage die Wartezeit des Datenbank-Clients (Backoff) für die ganze Suche.
+  const skiPasses =
+    includeSki && ok ? await safe('ski_passes', getSkiPasses, new Map<string, SkiPassInfo>()) : new Map<string, SkiPassInfo>();
   return { weather, avalanche, trends, skiLive, liftStatus, skiPasses, liveVersion, ok };
 }
 
